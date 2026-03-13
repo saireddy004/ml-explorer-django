@@ -1,0 +1,447 @@
+{% extends "mlapp/base.html" %}
+{% block title %}ML Explorer — Visualise 7 Algorithms{% endblock %}
+
+{% block content %}
+
+<!-- ── Hero ─────────────────────────────────────────────────────────── -->
+<section class="hero text-center">
+  <div class="container">
+    <h1>🤖 Machine Learning Explorer</h1>
+    <p class="lead mt-2">
+      Select an algorithm, tweak its parameters, and see real results in seconds.<br>
+      Trained on classic <strong>scikit-learn</strong> datasets — no external data needed.
+    </p>
+  </div>
+</section>
+
+<!-- ── Main content ──────────────────────────────────────────────────── -->
+<div class="container mt-n4 pb-5">
+  <div class="row g-4">
+
+    <!-- ── LEFT: algorithm picker sidebar ─────────────────────────── -->
+    <div class="col-lg-3">
+      <div class="card p-3">
+        <h6 class="text-uppercase fw-600 mb-3" style="font-size:.75rem;letter-spacing:.8px;color:#718096;">
+          <i class="bi bi-grid-3x3-gap-fill me-1"></i>Algorithms
+        </h6>
+        {% for key, info in algorithm_info.items %}
+        <div class="algo-pill" data-algo="{{ key }}">
+          <span class="icon">{{ info.icon }}</span>
+          <div>
+            <div class="name">{{ key|title|cut:"_" }}</div>
+            <div class="type">{{ info.type }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- Tips card -->
+      <div class="card p-3 mt-3" id="tip-card" style="display:none;">
+        <h6 class="fw-600 mb-2" style="font-size:.8rem;color:#667eea;">
+          <i class="bi bi-lightbulb-fill me-1"></i>Quick Tip
+        </h6>
+        <p id="tip-text" class="mb-0" style="font-size:.83rem;color:#4a5568;"></p>
+      </div>
+    </div>
+
+    <!-- ── RIGHT: form + results ───────────────────────────────────── -->
+    <div class="col-lg-9">
+
+      <!-- Form card -->
+      <div class="form-card">
+        <h5 class="fw-700 mb-1">Configure &amp; Run</h5>
+        <p class="text-muted mb-3" style="font-size:.88rem;">
+          Choose an algorithm from the sidebar or the dropdown, adjust parameters, then click Run.
+        </p>
+
+        <!-- Algorithm dropdown (synced with sidebar) -->
+        <div class="mb-3">
+          <label class="form-label fw-600">Algorithm</label>
+          <select class="form-select" id="algo-select">
+            <option value="">-- Select an Algorithm --</option>
+            {% for key, info in algorithm_info.items %}
+            <option value="{{ key }}">{{ info.icon }} {{ key|title|cut:"_" }} · {{ info.type }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- ── Parameter panels (shown/hidden by JS) ──────────────── -->
+
+        <!-- Linear Regression params -->
+        <div class="param-panel" id="params-linear_regression">
+          <div class="alert alert-light border mb-3" style="border-radius:10px;">
+            <strong>Dataset:</strong> Sklearn Diabetes — predict disease progression from BMI.
+          </div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="lr_fit_intercept"
+                   name="lr_fit_intercept" checked>
+            <label class="form-check-label" for="lr_fit_intercept">Fit Intercept</label>
+          </div>
+        </div>
+
+        <!-- Logistic Regression params -->
+        <div class="param-panel" id="params-logistic_regression">
+          <div class="alert alert-light border mb-3" style="border-radius:10px;">
+            <strong>Dataset:</strong> Iris Flowers — classify 3 species from 4 measurements.
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-600">Regularisation C <small class="text-muted">(higher = less reg)</small></label>
+            <input type="range" class="form-range" id="log_C" name="log_C"
+                   min="0.01" max="10" step="0.1" value="1.0"
+                   oninput="document.getElementById('log_C_val').textContent=this.value">
+            <div class="d-flex justify-content-between">
+              <small class="text-muted">0.01</small>
+              <small class="text-muted fw-600" id="log_C_val">1.0</small>
+              <small class="text-muted">10</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- Decision Tree params -->
+        <div class="param-panel" id="params-decision_tree">
+          <div class="alert alert-light border mb-3" style="border-radius:10px;">
+            <strong>Dataset:</strong> Breast Cancer — classify malignant vs benign tumours.
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-600">Max Depth <small class="text-muted">(controls complexity)</small></label>
+            <input type="range" class="form-range" id="dt_max_depth" name="dt_max_depth"
+                   min="1" max="15" step="1" value="3"
+                   oninput="document.getElementById('dt_depth_val').textContent=this.value">
+            <div class="d-flex justify-content-between">
+              <small class="text-muted">1</small>
+              <small class="text-muted fw-600" id="dt_depth_val">3</small>
+              <small class="text-muted">15</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- Random Forest params -->
+        <div class="param-panel" id="params-random_forest">
+          <div class="alert alert-light border mb-3" style="border-radius:10px;">
+            <strong>Dataset:</strong> Wine Recognition — classify 3 wine types from 13 chemical features.
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-600">Number of Trees</label>
+            <input type="range" class="form-range" id="rf_n_estimators" name="rf_n_estimators"
+                   min="10" max="300" step="10" value="100"
+                   oninput="document.getElementById('rf_n_val').textContent=this.value">
+            <div class="d-flex justify-content-between">
+              <small class="text-muted">10</small>
+              <small class="text-muted fw-600" id="rf_n_val">100</small>
+              <small class="text-muted">300</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- KNN params -->
+        <div class="param-panel" id="params-knn">
+          <div class="alert alert-light border mb-3" style="border-radius:10px;">
+            <strong>Dataset:</strong> Handwritten Digits (8×8 pixels) — classify digits 0–9.
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-600">K (Neighbours)</label>
+            <input type="range" class="form-range" id="knn_k" name="knn_k"
+                   min="1" max="25" step="1" value="5"
+                   oninput="document.getElementById('knn_k_val').textContent=this.value">
+            <div class="d-flex justify-content-between">
+              <small class="text-muted">1</small>
+              <small class="text-muted fw-600" id="knn_k_val">5</small>
+              <small class="text-muted">25</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- Naive Bayes params -->
+        <div class="param-panel" id="params-naive_bayes">
+          <div class="alert alert-light border mb-3" style="border-radius:10px;">
+            <strong>Dataset:</strong> 20 Newsgroups — classify news articles into 4 categories using TF-IDF text features.
+          </div>
+          <p class="text-muted" style="font-size:.88rem;">
+            No hyper-parameters for this demo. The Multinomial NB pipeline trains automatically.
+          </p>
+        </div>
+
+        <!-- SVM params -->
+        <div class="param-panel" id="params-svm">
+          <div class="alert alert-light border mb-3" style="border-radius:10px;">
+            <strong>Dataset:</strong> Iris — classify species; decision boundary plotted on 2 sepal features.
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-600">Kernel</label>
+            <select class="form-select" id="svm_kernel" name="svm_kernel">
+              <option value="rbf">RBF (Radial Basis Function)</option>
+              <option value="linear">Linear</option>
+              <option value="poly">Polynomial</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Run button -->
+        <button class="btn-run mt-2" id="run-btn" disabled>
+          <i class="bi bi-play-circle-fill me-2"></i>Run Algorithm
+        </button>
+      </div>
+
+      <!-- Loader -->
+      <div id="loader">
+        <div class="spinner"></div>
+        <p class="mt-3 text-muted fw-500" id="loader-text">Training model…</p>
+      </div>
+
+      <!-- Error box -->
+      <div id="error-box" class="alert alert-danger mt-3" style="display:none;border-radius:12px;">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <span id="error-msg"></span>
+      </div>
+
+      <!-- ── Results section ──────────────────────────────────────── -->
+      <section id="results-section" class="mt-4">
+        <div class="results-header d-flex align-items-center gap-3">
+          <span id="res-icon" style="font-size:2rem;"></span>
+          <div>
+            <h4 class="mb-0 fw-700" id="res-algorithm"></h4>
+            <small class="opacity-75" id="res-dataset"></small>
+          </div>
+        </div>
+
+        <div class="results-body">
+
+          <!-- Description -->
+          <p id="res-description" class="text-muted mb-3" style="font-size:.92rem;"></p>
+
+          <!-- Metrics grid -->
+          <h6 class="fw-700 mb-2 text-uppercase" style="font-size:.75rem;letter-spacing:.6px;color:#718096;">
+            <i class="bi bi-bar-chart-fill me-1"></i>Metrics
+          </h6>
+          <div class="row g-2 mb-4" id="metrics-grid"></div>
+
+          <!-- Chart -->
+          <div class="chart-wrap" id="chart-section" style="display:none;">
+            <img id="res-chart" src="" alt="Chart" />
+            <p class="chart-caption" id="res-caption"></p>
+          </div>
+
+          <!-- Results table -->
+          <div id="table-section" class="mt-4" style="display:none;">
+            <h6 class="fw-700 mb-2 text-uppercase" style="font-size:.75rem;letter-spacing:.6px;color:#718096;">
+              <i class="bi bi-table me-1"></i>Results Table
+            </h6>
+            <div class="table-responsive">
+              <table class="table result-table">
+                <thead id="table-head"></thead>
+                <tbody id="table-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Extra text (e.g. Decision Tree rules) -->
+          <div id="extra-section" class="mt-4" style="display:none;">
+            <h6 class="fw-700 mb-2" id="extra-label" style="font-size:.82rem;color:#718096;"></h6>
+            <pre class="extra-code" id="extra-text"></pre>
+          </div>
+
+        </div><!-- /results-body -->
+      </section><!-- /results-section -->
+
+    </div><!-- /col right -->
+  </div><!-- /row -->
+</div><!-- /container -->
+
+{% endblock %}
+
+
+{% block extra_js %}
+<script>
+/* ──────────────────────────────────────────────────────────────
+   app.js  (inline for simplicity — could move to static/js/)
+   ────────────────────────────────────────────────────────────── */
+
+// Algo tips from Python view (rendered server-side)
+const ALGO_TIPS = {
+  {% for key, info in algorithm_info.items %}
+  '{{ key }}': '{{ info.tip }}',
+  {% endfor %}
+};
+const ALGO_ICONS = {
+  {% for key, info in algorithm_info.items %}
+  '{{ key }}': '{{ info.icon }}',
+  {% endfor %}
+};
+
+// Pretty display names
+const ALGO_NAMES = {
+  'linear_regression':   'Linear Regression',
+  'logistic_regression': 'Logistic Regression',
+  'decision_tree':       'Decision Tree',
+  'random_forest':       'Random Forest',
+  'knn':                 'K-Nearest Neighbors',
+  'naive_bayes':         'Naive Bayes',
+  'svm':                 'Support Vector Machine',
+};
+
+// DOM refs
+const algoSelect   = document.getElementById('algo-select');
+const runBtn       = document.getElementById('run-btn');
+const loader       = document.getElementById('loader');
+const loaderText   = document.getElementById('loader-text');
+const errorBox     = document.getElementById('error-box');
+const errorMsg     = document.getElementById('error-msg');
+const resultsSection = document.getElementById('results-section');
+const tipCard      = document.getElementById('tip-card');
+const tipText      = document.getElementById('tip-text');
+const allPills     = document.querySelectorAll('.algo-pill');
+const allPanels    = document.querySelectorAll('.param-panel');
+
+// ── Sync sidebar pills ↔ dropdown ────────────────────────────
+allPills.forEach(pill => {
+  pill.addEventListener('click', () => {
+    const algo = pill.dataset.algo;
+    algoSelect.value = algo;
+    updateUI(algo);
+  });
+});
+
+algoSelect.addEventListener('change', () => updateUI(algoSelect.value));
+
+function updateUI(algo) {
+  // Sidebar active state
+  allPills.forEach(p => p.classList.toggle('active', p.dataset.algo === algo));
+
+  // Show/hide parameter panels
+  allPanels.forEach(p => {
+    p.classList.toggle('visible', p.id === 'params-' + algo);
+  });
+
+  // Tip card
+  if (algo && ALGO_TIPS[algo]) {
+    tipText.textContent = ALGO_TIPS[algo];
+    tipCard.style.display = 'block';
+  } else {
+    tipCard.style.display = 'none';
+  }
+
+  runBtn.disabled = !algo;
+}
+
+// ── Collect form params ──────────────────────────────────────
+function collectParams(algo) {
+  const params = { algorithm: algo };
+  const panel  = document.getElementById('params-' + algo);
+  if (!panel) return params;
+
+  panel.querySelectorAll('input, select').forEach(el => {
+    if (!el.name) return;
+    if (el.type === 'checkbox') params[el.name] = el.checked;
+    else                        params[el.name] = el.value;
+  });
+  return params;
+}
+
+// ── Run button handler ───────────────────────────────────────
+runBtn.addEventListener('click', async () => {
+  const algo = algoSelect.value;
+  if (!algo) return;
+
+  // UI: show loader
+  runBtn.disabled = true;
+  errorBox.style.display = 'none';
+  resultsSection.classList.remove('visible');
+
+  const msgs = [
+    'Loading dataset…', 'Splitting train/test…',
+    'Training model…',  'Generating chart…',
+  ];
+  let mi = 0;
+  loaderText.textContent = msgs[mi];
+  loader.classList.add('visible');
+  const interval = setInterval(() => {
+    mi = (mi + 1) % msgs.length;
+    loaderText.textContent = msgs[mi];
+  }, 700);
+
+  try {
+    const resp = await fetch('/run-ml/', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(collectParams(algo)),
+    });
+    const data = await resp.json();
+    clearInterval(interval);
+    loader.classList.remove('visible');
+
+    if (!data.success) {
+      errorMsg.textContent = data.error || 'Unknown error';
+      errorBox.style.display = 'block';
+    } else {
+      renderResults(data, algo);
+    }
+  } catch (err) {
+    clearInterval(interval);
+    loader.classList.remove('visible');
+    errorMsg.textContent = 'Network error: ' + err.message;
+    errorBox.style.display = 'block';
+  }
+
+  runBtn.disabled = false;
+});
+
+// ── Render results ───────────────────────────────────────────
+function renderResults(d, algo) {
+  document.getElementById('res-icon').textContent      = ALGO_ICONS[algo] || '🤖';
+  document.getElementById('res-algorithm').textContent = d.algorithm;
+  document.getElementById('res-dataset').textContent   = '📦 ' + d.dataset;
+  document.getElementById('res-description').textContent = d.description;
+
+  // Metrics
+  const grid = document.getElementById('metrics-grid');
+  grid.innerHTML = '';
+  Object.entries(d.metrics).forEach(([k, v]) => {
+    grid.innerHTML += `
+      <div class="col-6 col-md-3">
+        <div class="metric-card">
+          <div class="val">${v}</div>
+          <div class="lbl">${k}</div>
+        </div>
+      </div>`;
+  });
+
+  // Chart
+  const chartSection = document.getElementById('chart-section');
+  if (d.chart) {
+    document.getElementById('res-chart').src   = 'data:image/png;base64,' + d.chart;
+    document.getElementById('res-caption').textContent = d.chart_caption || '';
+    chartSection.style.display = 'block';
+  } else {
+    chartSection.style.display = 'none';
+  }
+
+  // Table
+  const tableSection = document.getElementById('table-section');
+  if (d.table_rows && d.table_rows.length) {
+    const thead = document.getElementById('table-head');
+    const tbody = document.getElementById('table-body');
+    thead.innerHTML = '<tr>' + d.table_headers.map(h => `<th>${h}</th>`).join('') + '</tr>';
+    tbody.innerHTML = d.table_rows.map(row =>
+      '<tr>' + Object.values(row).map(v => `<td>${v}</td>`).join('') + '</tr>'
+    ).join('');
+    tableSection.style.display = 'block';
+  } else {
+    tableSection.style.display = 'none';
+  }
+
+  // Extra text
+  const extraSection = document.getElementById('extra-section');
+  if (d.extra_text) {
+    document.getElementById('extra-label').textContent = d.extra_label || 'Details';
+    document.getElementById('extra-text').textContent  = d.extra_text;
+    extraSection.style.display = 'block';
+  } else {
+    extraSection.style.display = 'none';
+  }
+
+  // Show
+  resultsSection.classList.add('visible');
+  resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+</script>
+{% endblock %}
